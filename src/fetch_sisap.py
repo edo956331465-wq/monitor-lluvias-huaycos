@@ -155,24 +155,25 @@ def main() -> int:
     market_dates: dict[str, str] = {}
     for code, name in MARKETS.items():
         last_error = "sin resultados"
-        for offset in range(8):
+        market_batches = []
+        for offset in range(10):
             day = (now.date() - timedelta(days=offset)).strftime("%d/%m/%Y")
             try:
                 batch = fetch_market(code, day)
                 if batch:
                     for record in batch:
                         record["date"] = day
-                    records.extend(batch)
-                    market_dates[name] = day
+                    market_batches.extend(batch)
+                    market_dates[name] = max(day, market_dates.get(name, ""))
                     print(f"  {name}: {len(batch)} filas ({day})")
-                    break
             except Exception as exc:  # noqa: BLE001
                 last_error = str(exc)
                 # Solo retrocedemos de fecha cuando la fuente respondió que ese
                 # día no tuvo datos. Un timeout se corta de inmediato y usa caché.
                 if "No existen resultados" not in last_error:
-                    break
-        else:
+                    continue
+        records.extend(market_batches)
+        if not market_batches:
             errors.append(f"{name}: {last_error}")
             print(f"  {name}: FALLO ({last_error})")
         time.sleep(0.8)
