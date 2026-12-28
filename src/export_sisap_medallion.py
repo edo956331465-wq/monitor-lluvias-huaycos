@@ -190,6 +190,23 @@ def main() -> int:
         selected.append(group)
     latest_rows = pd.concat(selected, ignore_index=True) if selected else frame.iloc[0:0]
 
+    # SISAP puede publicar una consulta diaria más reciente antes de que la
+    # partición Silver anual se regenere. Incorporamos esa respuesta validada
+    # para que Gold no quede retrasado respecto al portal oficial.
+    cache_path = HERE / "data" / "cache" / "sisap_latest.json"
+    cache_rows = []
+    if cache_path.exists():
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        cache_rows = [row for row in cached.get("records", [])
+                      if norm(row.get("product", "")) in products]
+        if cache_rows:
+            cache_dates = pd.to_datetime([row.get("date") for row in cache_rows], dayfirst=True, errors="coerce")
+            if cache_dates.notna().any() and cache_dates.max() > frame["fecha"].max():
+                latest_rows = frame.iloc[0:0]
+                market_dates = {}
+                for row, date in zip(cache_rows, cache_dates):
+                    market_dates[str(row.get("market", ""))] = date.strftime("%d/%m/%Y")
+
     records = []
     for _, row in latest_rows.iterrows():
         records.append({
@@ -204,10 +221,24 @@ def main() -> int:
             **canonical_origin(row),
             "date": row["fecha"].strftime("%d/%m/%Y"),
         })
+    if cache_rows and latest_rows.empty:
+        for row in cache_rows:
+            records.append({
+                "market_code": str(row.get("market_code", "")),
+                "market": str(row.get("market", "")),
+                "product": product_label(norm(row.get("product", ""))),
+                "variety": str(row.get("variety", "") or ""),
+                "price_min": row.get("price_min"), "price_avg": row.get("price_avg"),
+                "price_max": row.get("price_max"), "volume_t": row.get("volume_t"),
+                "origin_country": "", "origin_department": "", "origin_province": str(row.get("origin_province", "")),
+                "origin_type": "province_text", "origin_key": norm(row.get("origin_province", "")),
+                "origin_quality": "unresolved", "origin_department_code": "", "origin_province_code": "",
+                "date": str(row.get("date", "")),
+            })
 
     # Red histórica producto-procedencia. Evita perder un origen conocido solo
     # porque no registró ingreso durante la fecha más reciente.
-    latest_date = frame["fecha"].max()
+    latest_date = max(frame["fecha"].max(), *(pd.to_datetime([row.get("date") for row in cache_rows], dayfirst=True, errors="coerce").dropna().tolist())) if cache_rows else frame["fecha"].max()
     history_start = latest_date - timedelta(days=364)
     history = frame[frame["fecha"] >= history_start].copy()
     history = history[

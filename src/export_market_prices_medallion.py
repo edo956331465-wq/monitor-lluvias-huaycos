@@ -179,6 +179,25 @@ def main() -> int:
     sisap["price_avg"] = pd.to_numeric(sisap["precio_promedio"], errors="coerce")
     sisap["price_max"] = pd.to_numeric(sisap["precio_max"], errors="coerce")
     sisap["volume_t"] = pd.to_numeric(sisap["volumen_t"], errors="coerce")
+    # Complementa Silver con la consulta diaria de SISAP cuando el portal ya
+    # publicó una fecha posterior a la última partición histórica disponible.
+    cache_path = HERE / "data" / "cache" / "sisap_latest.json"
+    if cache_path.exists():
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        extra = pd.DataFrame(cached.get("records", []))
+        if not extra.empty:
+            extra["date"] = pd.to_datetime(extra["date"], dayfirst=True, errors="coerce")
+            extra["product_key"] = extra["product"].map(norm)
+            extra = extra[extra["product_key"].isin(selected)].copy()
+            extra["source"] = "SISAP"
+            extra["market"] = extra["market"].astype(str)
+            extra["variety"] = extra["variety"].fillna("Sin variedad").astype(str)
+            extra["price_min"] = pd.to_numeric(extra["price_min"], errors="coerce")
+            extra["price_avg"] = pd.to_numeric(extra["price_avg"], errors="coerce")
+            extra["price_max"] = pd.to_numeric(extra["price_max"], errors="coerce")
+            extra["volume_t"] = pd.to_numeric(extra["volume_t"], errors="coerce")
+            extra = extra[columns if "columns" in locals() else ["date", "product_key", "source", "market", "variety", "price_min", "price_avg", "price_max", "volume_t"]]
+            sisap = pd.concat([sisap, extra], ignore_index=True)
 
     emmsa = pd.read_csv(emmsa_file, low_memory=False)
     emmsa["date"] = pd.to_datetime(emmsa["Fecha"], errors="coerce")
