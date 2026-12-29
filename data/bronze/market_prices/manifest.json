@@ -1,6 +1,6 @@
 {
   "layer": "bronze_reference",
-  "captured_at": "2026-12-29T08:21-05:00",
+  "captured_at": "2026-12-29T09:06-05:00",
   "sources": [
     {
       "source": "SISAP",
@@ -11,7 +11,7 @@
     {
       "source": "EMMSA",
       "logical_path": "Output\\EMMSA\\Data_Precio_Volumen_EMMSA.csv",
-      "sha256": "3177ca771b89d06f511e374f32058d90c98f8b868b9dae24113ebb8db3631d67",
+      "sha256": "0795ba3731cc4de7999de2d5e441b12d352fa5c944a6f3452820cc909b619327",
       "url": "https://www.emmsa.com.pe/index.php/precios-diarios/"
     }
   ],
